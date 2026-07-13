@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Made to Kanto — 3D Print Cost Calculator</title>
+<style>
+  :root{
+    --bg:#0f1216; --panel:#171b21; --panel2:#1e242c; --line:#2a323c;
+    --ink:#e7ecf2; --muted:#95a2b3; --accent:#ff5a4d; --accent2:#ffb703;
+    --good:#37d67a; --warn:#ffb020; --bad:#ff5a4d; --blue:#4aa3ff;
+    --c-fil:#4aa3ff; --c-elec:#ffb703; --c-dep:#b07bff; --c-lab:#ff8f5a; --c-con:#37d67a; --c-fee:#7a8797; --c-prof:#ff5a4d;
+    --radius:14px; --shadow:0 8px 30px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:radial-gradient(1200px 600px at 80% -10%,#1c2530 0%,var(--bg) 55%);
+    color:var(--ink); font:15px/1.45 'Segoe UI',system-ui,-apple-system,sans-serif;
+    -webkit-font-smoothing:antialiased; min-height:100vh; padding:24px 16px 80px;
+  }
+  .wrap{max-width:1180px;margin:0 auto}
+  header.app{display:flex;align-items:center;gap:16px;margin-bottom:22px;flex-wrap:wrap}
+  .logo{width:52px;height:52px;border-radius:14px;flex:none;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;font-weight:900;font-size:22px;color:#1a1207;box-shadow:var(--shadow)}
+  header.app h1{font-size:22px;margin:0;letter-spacing:.2px}
+  header.app .sub{color:var(--muted);font-size:13px;margin-top:2px}
+  .spacer{flex:1}
+  .btn{background:var(--panel2);color:var(--ink);border:1px solid var(--line);padding:9px 14px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:600;transition:.15s}
+  .btn:hover{border-color:var(--accent);color:#fff}
+  .btn.primary{background:linear-gradient(135deg,var(--accent),#ff7a4d);border:none;color:#1a1207}
+  .btn.ghost{background:transparent}
+  .grid{display:grid;grid-template-columns:1.1fr .9fr;gap:18px;align-items:start}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .card .hd{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+  .card .hd h2{font-size:15px;margin:0;letter-spacing:.3px;text-transform:uppercase;color:#cdd6e2}
+  .card .hd .tag{font-size:11px;color:var(--muted);font-weight:600;margin-left:auto}
+  .card .bd{padding:16px 18px}
+  label.f{display:block;margin-bottom:12px}
+  label.f .lab{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;font-weight:600;letter-spacing:.2px}
+  input,select{width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:9px 11px;border-radius:9px;font-size:14px;outline:none;transition:.15s;font-family:inherit}
+  input:focus,select:focus{border-color:var(--blue);background:#20272f}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  @media(max-width:520px){.row2,.row3{grid-template-columns:1fr}}
+  .pick{display:grid;grid-template-columns:1fr 88px;gap:8px}
+  .pick input[type=number]{text-align:right}
+  .addonhd,.addon{display:grid;grid-template-columns:1fr 62px 84px 72px 22px;gap:6px;align-items:center}
+  .addonhd{margin-bottom:6px}
+  .addonhd span{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;font-weight:700}
+  .addonhd span:nth-child(2),.addonhd span:nth-child(3),.addonhd span:nth-child(4){text-align:right}
+  .addon{margin-bottom:8px}
+  .addon input,.addon select{padding:7px 8px;font-size:13px}
+  .addon .aQty,.addon .aPrice{text-align:right}
+  .addon .aLine{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;font-size:13px;color:var(--accent2)}
+  .addon .aName{grid-column:1 / -1;margin-top:-3px}
+  .addon .aDel{background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:0}
+  .addon .aDel:hover{color:var(--bad)}
+  small.hint{color:var(--muted);font-size:11px}
+
+  /* slider control */
+  .ctrl{margin-bottom:14px}
+  .ctrlhd{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px;gap:10px}
+  .ctrlhd .lab{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.2px}
+  .ctrlhd .numbox{width:88px;text-align:right;padding:5px 8px;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;padding:0;border:none;border-radius:20px;background:linear-gradient(90deg,var(--accent) 0%,var(--accent) var(--pct,50%),var(--panel2) var(--pct,50%),var(--panel2) 100%);cursor:pointer}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--accent);box-shadow:0 2px 6px rgba(0,0,0,.4);cursor:grab;margin-top:0}
+  input[type=range]::-webkit-slider-thumb:active{cursor:grabbing;transform:scale(1.12)}
+  input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid var(--accent);cursor:grab}
+  input[type=range]:focus{outline:none}
+  .marks{display:flex;gap:8px;margin-top:7px;flex-wrap:wrap}
+  .mark{font-size:11px;padding:3px 9px;border-radius:20px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);cursor:pointer;font-weight:700;transition:.15s}
+  .mark:hover{border-color:var(--accent);color:#fff}
+  .mark b{color:var(--ink)}
+
+  /* results */
+  .stick{position:sticky;top:16px}
+  .price-hero{background:linear-gradient(135deg,#20303f,#182029);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px;display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
+  .price-hero .col{flex:1;min-width:120px}
+  .price-hero .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;font-weight:700}
+  .price-hero .v{font-size:32px;font-weight:800;letter-spacing:.5px;margin-top:2px;line-height:1}
+  .price-hero .v.sm{font-size:22px}
+  .price-hero .v small{font-size:14px;color:var(--muted);font-weight:600}
+
+  /* where price goes bar */
+  .pgo{margin:6px 0 4px}
+  .pgo .bar{display:flex;height:26px;border-radius:8px;overflow:hidden;background:var(--panel2);border:1px solid var(--line)}
+  .pgo .seg{height:100%;min-width:0;transition:width .18s}
+  .pgo .over{background:repeating-linear-gradient(45deg,var(--bad),var(--bad) 6px,#b83b32 6px,#b83b32 12px)}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:9px;font-size:11px;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:5px;font-weight:600}
+  .legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+  .break{width:100%;border-collapse:collapse;margin-top:6px}
+  .break td{padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}
+  .break td:first-child{display:flex;align-items:center;gap:8px}
+  .break td:first-child i{width:9px;height:9px;border-radius:2px}
+  .break td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .break tr.total td{border-top:2px solid var(--line);border-bottom:none;font-weight:800;font-size:15px;padding-top:9px}
+  .break .muted td{color:var(--muted)}
+  .kpis{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin-top:14px}
+  @media(max-width:520px){.kpis{grid-template-columns:1fr 1fr}}
+  .kpi{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 8px;text-align:center}
+  .kpi .kl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;font-weight:700}
+  .kpi .kv{font-size:18px;font-weight:800;margin-top:3px}
+  .pos{color:var(--good)} .neg{color:var(--bad)}
+  .batch{margin-top:12px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px 14px;display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px}
+  .batch b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .batch .k{color:var(--muted)}
+
+  details.sec{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+  details.sec>summary{padding:14px 18px;cursor:pointer;font-weight:700;font-size:14px;letter-spacing:.3px;list-style:none;display:flex;align-items:center;gap:10px;text-transform:uppercase;color:#cdd6e2}
+  details.sec>summary::-webkit-details-marker{display:none}
+  details.sec>summary::before{content:"▸";color:var(--accent);transition:.2s}
+  details.sec[open]>summary::before{transform:rotate(90deg)}
+  .sec .bd{padding:16px 18px;border-top:1px solid var(--line)}
+  table.lib{width:100%;border-collapse:collapse;font-size:13px}
+  table.lib th{text-align:left;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.4px;padding:6px 8px;border-bottom:1px solid var(--line);font-weight:700}
+  table.lib td{padding:4px 8px;border-bottom:1px solid var(--line)}
+  table.lib input,table.lib select{padding:6px 8px;font-size:13px}
+  table.lib td.num input{text-align:right}
+  table.lib .calc{color:var(--accent2);font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+  .rowbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .mini{font-size:12px;padding:6px 10px}
+  .scroll{overflow-x:auto}
+  table.saved{width:100%;border-collapse:collapse;font-size:13px;min-width:860px}
+  table.saved th{background:var(--panel2);text-align:right;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.3px;padding:8px 10px;border-bottom:1px solid var(--line);font-weight:700;white-space:nowrap}
+  table.saved th:first-child,table.saved td:first-child{text-align:left}
+  table.saved td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  table.saved tr.avg td{font-weight:800;border-top:2px solid var(--line);color:var(--accent2)}
+  table.saved tr.click:hover{background:#20272f;cursor:pointer}
+  .xbtn{background:transparent;border:none;color:var(--muted);cursor:pointer;font-size:15px;padding:0 4px}
+  .xbtn:hover{color:var(--bad)}
+  .empty{color:var(--muted);text-align:center;padding:26px;font-size:13px}
+  .pill{font-size:11px;padding:3px 9px;border-radius:20px;background:var(--panel2);border:1px solid var(--line);color:var(--muted);font-weight:700}
+  footer.app{margin-top:40px;text-align:center;color:var(--muted);font-size:12px}
+  a{color:var(--blue)}
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--good);color:#062a13;padding:10px 18px;border-radius:10px;font-weight:700;font-size:13px;opacity:0;pointer-events:none;transition:.25s;box-shadow:var(--shadow);z-index:50}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="app">
+    <div class="logo">MK</div>
+    <div>
+      <h1>Made to Kanto — 3D Print Cost Calculator</h1>
+      <div class="sub">Exact per-unit costing &amp; pricing · all figures in ₱ (PHP)</div>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn ghost" id="resetAll" title="Restore default settings & libraries">↺ Reset defaults</button>
+  </header>
+
+  <div class="grid">
+    <!-- INPUTS -->
+    <section class="card">
+      <div class="hd"><h2>Print / Product</h2><span class="tag">drag or type</span></div>
+      <div class="bd">
+        <div class="row2">
+          <label class="f"><span class="lab">Product name</span><input id="pName" value="NFC Keychain"></label>
+          <label class="f"><span class="lab">Variant</span><input id="pVariant" value="Custom"></label>
+        </div>
+        <div class="row3">
+          <label class="f"><span class="lab">Material</span><select id="pMaterial"></select></label>
+          <label class="f"><span class="lab">Active printer</span><select id="pPrinter"></select></label>
+          <label class="f"><span class="lab">Sales channel</span><select id="pChannel"></select></label>
+        </div>
+
+        <div class="row2">
+          <label class="f"><span class="lab">Filament (g)</span><input id="pFilament" type="number" step="0.01" min="0" value="12.99"></label>
+          <label class="f"><span class="lab">Purge / waste (g)</span><input id="pPurge" type="number" step="0.01" min="0" value="1.34"></label>
+        </div>
+        <div class="row2">
+          <label class="f"><span class="lab">Print time (min)</span><input id="pTime" type="number" step="1" min="0" value="60"></label>
+          <label class="f"><span class="lab">Labor (min)</span><input id="pLabor" type="number" step="1" min="0" value="30"></label>
+        </div>
+
+        <div class="ctrl">
+          <div class="ctrlhd"><span class="lab">Components / add-ons per unit</span><span class="lab" id="addonTot">₱0</span></div>
+          <div class="addonhd"><span>Component</span><span>Qty</span><span>₱/piece</span><span>Line</span><span></span></div>
+          <div id="addonList"></div>
+          <button class="btn ghost mini" id="addAddon" type="button">＋ Add component</button>
+        </div>
+
+        <div class="ctrl"><div class="ctrlhd"><span class="lab">Target margin (% of price, after fees)</span><input class="numbox" id="pMargin" type="number" step="1" value="60"></div><input type="range" id="pMargin_r"></div>
+
+        <label class="f" style="margin-bottom:8px"><span class="lab">Set selling price (₱)</span><input id="pPrice" type="number" step="1" min="0" value="300"></label>
+        <div class="marks" style="margin-bottom:14px">
+          <span class="mark" id="markBE">Break-even <b>—</b></span>
+          <span class="mark" id="markSug">Suggested <b>—</b></span>
+          <span class="mark" id="markRound">Round ₱5</span>
+        </div>
+
+        <div class="ctrl"><div class="ctrlhd"><span class="lab">Batch quantity (units)</span><input class="numbox" id="pQty" type="number" step="1" value="1"></div><input type="range" id="pQty_r"></div>
+
+        <div class="rowbtns">
+          <button class="btn primary" id="saveRow">＋ Add to product table</button>
+          <button class="btn ghost mini" id="useSuggest">Use suggested price →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RESULTS -->
+    <section class="card stick">
+      <div class="hd"><h2>Costing &amp; Pricing</h2><span class="tag" id="marginTag"></span></div>
+      <div class="bd">
+        <div class="price-hero">
+          <div class="col"><div class="k">Suggested price</div><div class="v" id="rSuggest">₱0</div><div class="k" id="rSuggestSub">to hit target</div></div>
+          <div class="col"><div class="k">Profit / unit</div><div class="v sm" id="rProfit">₱0</div><div class="k" id="rActualSub">0% margin</div></div>
+        </div>
+
+        <div class="pgo">
+          <div class="k" style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:7px">Where your ₱<span id="pgoPrice">0</span> goes</div>
+          <div class="bar" id="pgoBar"></div>
+          <div class="legend" id="pgoLegend"></div>
+        </div>
+
+        <table class="break">
+          <tr><td><i style="background:var(--c-fil)"></i>Filament</td><td id="rFil">₱0</td></tr>
+          <tr><td><i style="background:var(--c-elec)"></i>Electricity</td><td id="rElec">₱0</td></tr>
+          <tr><td><i style="background:var(--c-dep)"></i>Depreciation</td><td id="rDep">₱0</td></tr>
+          <tr><td><i style="background:var(--c-lab)"></i>Labor</td><td id="rLab">₱0</td></tr>
+          <tr><td><i style="background:var(--c-con)"></i>Components / add-ons</td><td id="rConsum">₱0</td></tr>
+          <tr class="total"><td>Total COGS (unit cost)</td><td id="rCogs">₱0</td></tr>
+          <tr class="muted"><td><i style="background:var(--c-fee)"></i>Platform fee <span id="rFeePct"></span></td><td id="rFee">₱0</td></tr>
+          <tr class="muted"><td>Net revenue (price − fee)</td><td id="rNet">₱0</td></tr>
+        </table>
+
+        <div class="kpis">
+          <div class="kpi"><div class="kl">Actual margin</div><div class="kv" id="rActual">0%</div></div>
+          <div class="kpi"><div class="kl">Markup</div><div class="kv" id="rMarkup">0×</div></div>
+          <div class="kpi"><div class="kl">Profit / print-hr</div><div class="kv" id="rPph">₱0</div></div>
+          <div class="kpi"><div class="kl">Break-even</div><div class="kv" id="rBE">₱0</div></div>
+        </div>
+
+        <div class="batch" id="batchBox" style="display:none">
+          <span><span class="k">Batch ×</span><b id="bQty">1</b></span>
+          <span><span class="k">COGS</span> <b id="bCogs">₱0</b></span>
+          <span><span class="k">Revenue</span> <b id="bRev">₱0</b></span>
+          <span><span class="k">Profit</span> <b id="bProfit">₱0</b></span>
+          <span><span class="k">Machine time</span> <b id="bTime">0h</b></span>
+          <span><span class="k">Filament</span> <b id="bFil">0g</b></span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- SAVED -->
+  <details class="sec" open>
+    <summary>Product table <span class="pill" id="savedCount">0</span></summary>
+    <div class="bd">
+      <div class="scroll">
+        <table class="saved" id="savedTbl">
+          <thead><tr><th>Product</th><th>Mat</th><th>g</th><th>hrs</th><th>Chan</th><th>COGS</th><th>Suggest</th><th>Price</th><th>Fee</th><th>Profit</th><th>Margin</th><th>₱/hr</th><th></th></tr></thead>
+          <tbody id="savedBody"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="savedEmpty">No saved products yet. Fill the form and hit “Add to product table”. Click a saved row to reload it.</div>
+      <div class="rowbtns"><button class="btn ghost mini" id="exportCsv">⭳ Export CSV</button><button class="btn ghost mini" id="clearSaved">Clear table</button></div>
+    </div>
+  </details>
+
+  <details class="sec">
+    <summary>Global rates &amp; assumptions</summary>
+    <div class="bd">
+      <div class="row3">
+        <label class="f"><span class="lab">Electricity rate (₱/kWh)</span><input id="sElec" type="number" step="0.1" value="12"></label>
+        <label class="f"><span class="lab">Labor rate (₱/hr)</span><input id="sLabor" type="number" step="1" value="150"></label>
+        <label class="f"><span class="lab">Default target margin (%)</span><input id="sMargin" type="number" step="1" value="50"></label>
+      </div>
+      <small class="hint">Meralco residential ≈ ₱11–13/kWh. Labor = your time for prep + post-processing + packing.</small>
+    </div>
+  </details>
+
+  <details class="sec">
+    <summary>Printer library</summary>
+    <div class="bd">
+      <table class="lib" id="printerTbl"><thead><tr><th>Printer</th><th>Capex ₱</th><th>Avg Power W</th><th>Life hrs</th><th>Deprec ₱/hr</th><th>Elec ₱/hr</th><th></th></tr></thead><tbody></tbody></table>
+      <div class="rowbtns"><button class="btn ghost mini" id="addPrinter">＋ Add printer</button></div>
+      <small class="hint">Deprec ₱/hr = Capex ÷ Life. Elec ₱/hr = Avg Power ÷ 1000 × electricity rate. Avg Power = realistic average draw, not nameplate peak.</small>
+    </div>
+  </details>
+
+  <details class="sec">
+    <summary>Filament library</summary>
+    <div class="bd">
+      <table class="lib" id="filamentTbl"><thead><tr><th>Material</th><th>₱/kg</th><th>₱/g</th><th></th></tr></thead><tbody></tbody></table>
+      <div class="rowbtns"><button class="btn ghost mini" id="addFilament">＋ Add material</button></div>
+    </div>
+  </details>
+
+  <details class="sec">
+    <summary>Sales channel fees</summary>
+    <div class="bd">
+      <table class="lib" id="channelTbl"><thead><tr><th>Channel</th><th>Fee % of price</th><th></th></tr></thead><tbody></tbody></table>
+      <div class="rowbtns"><button class="btn ghost mini" id="addChannel">＋ Add channel</button></div>
+      <small class="hint">Shopee/Lazada commission + payment + transaction fees can stack to ~10–15%. Confirm your seller tier.</small>
+    </div>
+  </details>
+
+  <details class="sec">
+    <summary>Components &amp; materials library (₱/piece)</summary>
+    <div class="bd">
+      <small class="hint">₱/piece = Pack price ÷ Qty per pack (you buy in bulk). These feed the NFC / Hardware / Packaging dropdowns above.</small>
+      <div class="scroll" style="margin-top:10px">
+        <table class="lib" id="compTbl"><thead><tr><th>Component</th><th>Spec</th><th>Pack ₱</th><th>Qty/pack</th><th>₱/piece</th><th>Use as</th><th></th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="rowbtns"><button class="btn ghost mini" id="addComp">＋ Add component</button></div>
+    </div>
+  </details>
+
+  <footer class="app">Made to Kanto · offline calculator — all data saved in your browser (localStorage). No internet needed.</footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const peso=n=>'₱'+(Math.round(n*100)/100).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const peso0=n=>'₱'+Math.round(n).toLocaleString('en-PH');
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0;};
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('show'),1600);}
+
+/* ---------- defaults (from Excel) ---------- */
+const DEFAULTS={
+  global:{elec:12,labor:150,margin:50},
+  printers:[
+    {name:'Bambu A1 Combo',capex:28499,power:100,life:5000},
+    {name:'Anycubic Kobra X',capex:20880,power:150,life:5000},
+    {name:'Snapmaker U1',capex:63990,power:150,life:6000},
+    {name:'Bambu Lab P2S Combo',capex:59999,power:110,life:5000},
+  ],
+  activePrinter:'Bambu Lab P2S Combo',
+  filaments:[{name:'PLA',kg:749},{name:'PLA+',kg:799},{name:'PETG',kg:699},{name:'TPU',kg:1399},{name:'Silk PLA',kg:950}],
+  channels:[{name:'Direct (Cash/GCash)',fee:0},{name:'Shopee',fee:12},{name:'Lazada',fee:12},{name:'TikTok Shop',fee:6}],
+  components:[
+    {name:'Key ring w/ chain',spec:'Split ring + short link chain',pack:180,qty:50,use:'Hardware'},
+    {name:'Split ring only',spec:'25mm flat',pack:100,qty:100,use:'Hardware'},
+    {name:'Lobster claw / swivel snap hook',spec:'Clip-on',pack:150,qty:50,use:'Hardware'},
+    {name:'Swivel bag charm clasp',spec:'Large, gold/silver',pack:160,qty:20,use:'Hardware'},
+    {name:'Ball chain + connector',spec:'2.4mm, ~100mm',pack:200,qty:50,use:'Hardware'},
+    {name:'Phone / wrist strap',spec:'Nylon loop',pack:250,qty:50,use:'Hardware'},
+    {name:'Beaded wrist strap',spec:'Acrylic beads',pack:180,qty:20,use:'Hardware'},
+    {name:'Jump rings',spec:'8mm open',pack:120,qty:200,use:'Hardware'},
+    {name:'Screw-eye pin',spec:'Screw-in eye hook',pack:120,qty:100,use:'Hardware'},
+    {name:'Tassel',spec:'Faux suede / PU',pack:120,qty:20,use:'Hardware'},
+    {name:'NTAG215 round sticker',spec:'25mm, 504B (Amiibo-grade)',pack:357,qty:50,use:'NFC'},
+    {name:'NTAG213 round sticker',spec:'25mm, 144B',pack:200,qty:20,use:'NFC'},
+    {name:'NTAG216 sticker',spec:'Larger memory',pack:250,qty:10,use:'NFC'},
+    {name:'Heat-set insert',spec:'M3 brass',pack:250,qty:100,use:'Hardware'},
+    {name:'Neodymium magnet',spec:'8×3mm disc',pack:200,qty:50,use:'Hardware'},
+    {name:'Machine screw',spec:'M3, asst. lengths',pack:100,qty:100,use:'Hardware'},
+    {name:'CA / super glue',spec:'per application',pack:60,qty:60,use:'Hardware'},
+    {name:'UV resin coating',spec:'per charm',pack:400,qty:80,use:'Hardware'},
+    {name:'2-part epoxy',spec:'per piece',pack:500,qty:50,use:'Hardware'},
+    {name:'OPP / cellophane bag',spec:'Clear, small',pack:80,qty:100,use:'Packaging'},
+    {name:'Resealable poly bag',spec:'Zip-lock, small',pack:110,qty:100,use:'Packaging'},
+    {name:'Bubble / poly mailer',spec:'For shipping',pack:150,qty:50,use:'Packaging'},
+    {name:'Thank-you card / hang tag',spec:'Branded',pack:150,qty:100,use:'Packaging'},
+    {name:'Sticker label',spec:'Logo, die-cut',pack:200,qty:100,use:'Packaging'},
+    {name:'Small gift box',spec:'Kraft / rigid',pack:250,qty:50,use:'Packaging'},
+  ],
+};
+const KEY='mtk_cost_v1', KEYSAVED='mtk_saved_v1';
+let S=load(KEY,structuredClone(DEFAULTS));
+let SAVED=load(KEYSAVED,[]);
+// current print's component list (form state). Default = the NFC keychain example: NFC tag + keyring.
+let ADDONS=[
+  {sel:'NTAG215 round sticker',name:'NTAG215 round sticker',qty:1,price:7.14},
+  {sel:'Key ring w/ chain',name:'Key ring w/ chain',qty:1,price:3.6},
+];
+function load(k,fb){try{const v=JSON.parse(localStorage.getItem(k));return v??fb;}catch(e){return fb;}}
+function persist(){localStorage.setItem(KEY,JSON.stringify(S));localStorage.setItem(KEYSAVED,JSON.stringify(SAVED));}
+
+/* ---------- lookups ---------- */
+const compPiece=c=>c.qty>0?c.pack/c.qty:0;
+const filByName=n=>S.filaments.find(f=>f.name===n)||S.filaments[0];
+const chanByName=n=>S.channels.find(c=>c.name===n)||S.channels[0];
+const printerByName=n=>S.printers.find(p=>p.name===n)||S.printers[0];
+const deprecHr=p=>p.life>0?p.capex/p.life:0;
+const elecHr=p=>p.power/1000*S.global.elec;
+
+/* ---------- selects ---------- */
+function fillSelect(sel,items,val,current){
+  sel.innerHTML='';
+  items.forEach(it=>{const o=document.createElement('option');o.value=val(it);o.textContent=val(it);sel.appendChild(o);});
+  if(current!=null && items.some(i=>val(i)===current)) sel.value=current;
+}
+function refreshSelects(){
+  fillSelect($('#pMaterial'),S.filaments,f=>f.name,$('#pMaterial').value||'PLA+');
+  fillSelect($('#pPrinter'),S.printers,p=>p.name,S.activePrinter);
+  fillSelect($('#pChannel'),S.channels,c=>c.name,$('#pChannel').value||'Direct (Cash/GCash)');
+  renderAddons();
+}
+
+/* ---------- component add-on list ---------- */
+function addonOptions(sel,current){
+  sel.innerHTML='';
+  ['NFC','Hardware','Packaging'].forEach(cat=>{
+    const items=S.components.filter(c=>c.use===cat);
+    if(!items.length)return;
+    const g=document.createElement('optgroup');g.label=cat;
+    items.forEach(c=>{const o=document.createElement('option');o.value=c.name;o.textContent=`${c.name} — ${peso(compPiece(c))}`;o.dataset.price=compPiece(c);g.appendChild(o);});
+    sel.appendChild(g);
+  });
+  const o=document.createElement('option');o.value='__custom';o.textContent='Custom / manual…';sel.appendChild(o);
+  sel.value=(current!=null && [...sel.options].some(op=>op.value===current))?current:'__custom';
+}
+function renderAddons(){
+  const wrap=$('#addonList');if(!wrap)return;wrap.innerHTML='';
+  ADDONS.forEach((a,i)=>{
+    const row=document.createElement('div');row.className='addon';
+    row.innerHTML=`<select class="aSel"></select>
+      <input class="aQty" type="number" min="0" step="1" value="${a.qty}">
+      <input class="aPrice" type="number" min="0" step="0.01" value="${a.price}">
+      <span class="aLine"></span>
+      <button class="aDel" title="remove">✕</button>
+      <input class="aName" placeholder="component name" value="${(a.name||'').replace(/"/g,'&quot;')}">`;
+    const sel=row.querySelector('.aSel'), nameEl=row.querySelector('.aName');
+    const qEl=row.querySelector('.aQty'), pEl=row.querySelector('.aPrice');
+    addonOptions(sel,a.sel);
+    nameEl.style.display=a.sel==='__custom'?'block':'none';
+    sel.onchange=()=>{
+      a.sel=sel.value;
+      if(sel.value==='__custom'){nameEl.style.display='block';a.name=a.name||'Custom';}
+      else{nameEl.style.display='none';a.name=sel.value;const o=sel.selectedOptions[0];if(o&&o.dataset.price!=null){pEl.value=(+o.dataset.price).toFixed(2);a.price=+o.dataset.price;}}
+      render();
+    };
+    qEl.oninput=()=>{a.qty=num(qEl.value);render();};
+    pEl.oninput=()=>{a.price=num(pEl.value);render();};
+    nameEl.oninput=()=>{a.name=nameEl.value;};
+    row.querySelector('.aDel').onclick=()=>{ADDONS.splice(i,1);renderAddons();render();};
+    wrap.appendChild(row);
+  });
+}
+const addonsTotal=()=>ADDONS.reduce((s,a)=>s+num(a.qty)*num(a.price),0);
+
+/* ---------- sliders ---------- */
+// [min, softMax, step]. softMax is only the default slider extent; uncapped ids let the number box exceed it and the slider grows to fit.
+const SLIDERS={pMargin:[0,90,1],pQty:[1,200,1]};
+const UNCAPPED=new Set(['pQty']);
+function paintRange(r){const min=+r.min,max=+r.max,v=+r.value;const pct=max>min?(v-min)/(max-min)*100:0;r.style.setProperty('--pct',pct+'%');}
+function applyRange(id){
+  const nb=$('#'+id), r=$('#'+id+'_r'), [min,soft,step]=SLIDERS[id];
+  let v=num(nb.value), max=soft;
+  if(UNCAPPED.has(id)){max=Math.max(soft,v);}                       // grow slider to fit typed value
+  else{const cl=Math.min(Math.max(v,min),soft);if(nb.value!==''&&cl!==v)nb.value=cl;v=cl;} // clamp capped (margin)
+  r.min=min;r.max=max;r.step=step;r.value=Math.max(min,v);paintRange(r);
+}
+function bindSliders(){
+  for(const id in SLIDERS){
+    const nb=$('#'+id), r=$('#'+id+'_r');
+    applyRange(id);
+    r.addEventListener('input',()=>{nb.value=r.value;paintRange(r);render();});
+    nb.addEventListener('input',()=>{applyRange(id);render();});
+  }
+}
+function syncSliderFromNumber(id){if($('#'+id+'_r'))applyRange(id);}
+
+/* ---------- core ---------- */
+function calc(){
+  const mat=filByName($('#pMaterial').value), printer=printerByName($('#pPrinter').value), chan=chanByName($('#pChannel').value);
+  const g=num($('#pFilament').value),purge=num($('#pPurge').value),pmin=num($('#pTime').value),hrs=pmin/60,lmin=num($('#pLabor').value);
+  const con=addonsTotal();
+  const margin=num($('#pMargin').value)/100,price=num($('#pPrice').value),qty=Math.max(1,num($('#pQty').value));
+  const feePct=chan.fee/100;
+  const fil=(g+purge)*(mat.kg/1000),elec=hrs*elecHr(printer),dep=hrs*deprecHr(printer),lab=lmin/60*S.global.labor;
+  const cogs=fil+elec+dep+lab+con;
+  const denom=1-feePct-margin, suggest=denom>0?cogs/denom:NaN;
+  const fee=price*feePct,net=price-fee,profit=net-cogs;
+  const actual=price>0?profit/price:0, markup=cogs>0?price/cogs:0;
+  const pph=hrs>0?profit/hrs:0, be=(1-feePct)>0?cogs/(1-feePct):NaN;
+  return {mat,printer,chan,g,purge,hrs,lmin,margin,price,qty,feePct,fil,elec,dep,lab,con,cogs,suggest,fee,net,profit,actual,markup,pph,be,filTot:(g+purge)};
+}
+function renderBar(r){
+  const bar=$('#pgoBar'),leg=$('#pgoLegend');bar.innerHTML='';leg.innerHTML='';
+  $('#pgoPrice').textContent=Math.round(r.price).toLocaleString('en-PH');
+  const parts=[['Filament',r.fil,'var(--c-fil)'],['Elec',r.elec,'var(--c-elec)'],['Deprec',r.dep,'var(--c-dep)'],['Labor',r.lab,'var(--c-lab)'],['Add-ons',r.con,'var(--c-con)'],['Fee',r.fee,'var(--c-fee)']];
+  if(r.profit>=0)parts.push(['Profit',r.profit,'var(--c-prof)']);
+  const base=r.profit>=0?r.price:(r.cogs+r.fee); const tot=base>0?base:1;
+  parts.forEach(([lbl,val,col])=>{
+    if(val<=0)return;
+    const seg=document.createElement('div');seg.className='seg';seg.style.width=(val/tot*100)+'%';seg.style.background=col;seg.title=`${lbl}: ${peso(val)}`;bar.appendChild(seg);
+    const s=document.createElement('span');s.innerHTML=`<i style="background:${col}"></i>${lbl} ${peso(val)}`;leg.appendChild(s);
+  });
+  if(r.profit<0){
+    const seg=document.createElement('div');seg.className='seg over';seg.style.width=Math.min(40,(-r.profit/tot*100))+'%';seg.title=`Loss: ${peso(r.profit)}`;bar.appendChild(seg);
+    const s=document.createElement('span');s.innerHTML=`<i style="background:var(--bad)"></i>LOSS ${peso(r.profit)}`;s.style.color='var(--bad)';leg.appendChild(s);
+  }
+}
+function render(){
+  const r=calc();
+  $('#rFil').textContent=peso(r.fil);$('#rElec').textContent=peso(r.elec);$('#rDep').textContent=peso(r.dep);
+  $('#rLab').textContent=peso(r.lab);$('#rConsum').textContent=peso(r.con);$('#rCogs').textContent=peso(r.cogs);
+  $('#rFeePct').textContent='('+(r.feePct*100).toFixed(0)+'%)';$('#rFee').textContent=peso(r.fee);$('#rNet').textContent=peso(r.net);
+  $('#rSuggest').textContent=isFinite(r.suggest)?peso0(r.suggest):'—';
+  $('#rSuggestSub').textContent='to hit '+(r.margin*100).toFixed(0)+'% margin';
+  $('#rProfit').textContent=peso(r.profit);$('#rProfit').className='v sm '+(r.profit>=0?'pos':'neg');
+  $('#rActualSub').textContent=(r.actual*100).toFixed(1)+'% margin';
+  $('#rActual').textContent=(r.actual*100).toFixed(1)+'%';$('#rActual').className='kv '+(r.actual>=0?'pos':'neg');
+  $('#rMarkup').textContent=(r.markup?r.markup.toFixed(2):'0')+'×';
+  $('#rPph').textContent=peso0(r.pph);$('#rPph').className='kv '+(r.pph>=0?'pos':'neg');
+  $('#rBE').textContent=isFinite(r.be)?peso0(r.be):'—';
+  $('#markBE').querySelector('b').textContent=isFinite(r.be)?peso0(r.be):'—';
+  $('#markSug').querySelector('b').textContent=isFinite(r.suggest)?peso0(r.suggest):'—';
+  const tag=$('#marginTag');tag.textContent=r.actual>=r.margin?'✓ on target':'▼ below target';tag.style.color=r.actual>=r.margin?'var(--good)':'var(--warn)';
+  renderBar(r);
+  $$('#addonList .addon').forEach((row,i)=>{const a=ADDONS[i];if(a)row.querySelector('.aLine').textContent=peso(num(a.qty)*num(a.price));});
+  $('#addonTot').textContent=peso(r.con);
+  const bb=$('#batchBox');
+  if(r.qty>1){bb.style.display='flex';$('#bQty').textContent=r.qty;$('#bCogs').textContent=peso0(r.cogs*r.qty);$('#bRev').textContent=peso0(r.net*r.qty);$('#bProfit').textContent=peso0(r.profit*r.qty);$('#bTime').textContent=(r.hrs*r.qty).toFixed(1)+'h';$('#bFil').textContent=Math.round(r.filTot*r.qty)+'g';}
+  else bb.style.display='none';
+}
+
+/* ---------- library editors ---------- */
+function inp(val,cls,attr=''){return `<input class="${cls}" value="${val}" ${attr}>`;}
+function renderPrinters(){
+  const tb=$('#printerTbl tbody');tb.innerHTML='';
+  S.printers.forEach((p,i)=>{const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${inp(p.name,'e','data-k=name')}</td><td class="num">${inp(p.capex,'e','type=number data-k=capex')}</td><td class="num">${inp(p.power,'e','type=number data-k=power')}</td><td class="num">${inp(p.life,'e','type=number data-k=life')}</td><td class="calc">${peso(deprecHr(p))}</td><td class="calc">${peso(elecHr(p))}</td><td><button class="xbtn" data-del>✕</button></td>`;
+    tr.querySelectorAll('.e').forEach(el=>el.oninput=()=>{const k=el.dataset.k;p[k]=k==='name'?el.value:num(el.value);persist();renderPrinters();refreshSelects();render();});
+    tr.querySelector('[data-del]').onclick=()=>{if(S.printers.length>1){S.printers.splice(i,1);persist();renderPrinters();refreshSelects();render();}};
+    tb.appendChild(tr);});
+}
+function renderFilaments(){
+  const tb=$('#filamentTbl tbody');tb.innerHTML='';
+  S.filaments.forEach((f,i)=>{const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${inp(f.name,'e','data-k=name')}</td><td class="num">${inp(f.kg,'e','type=number data-k=kg')}</td><td class="calc">${peso(f.kg/1000)}</td><td><button class="xbtn" data-del>✕</button></td>`;
+    tr.querySelectorAll('.e').forEach(el=>el.oninput=()=>{const k=el.dataset.k;f[k]=k==='name'?el.value:num(el.value);persist();renderFilaments();refreshSelects();render();});
+    tr.querySelector('[data-del]').onclick=()=>{if(S.filaments.length>1){S.filaments.splice(i,1);persist();renderFilaments();refreshSelects();render();}};
+    tb.appendChild(tr);});
+}
+function renderChannels(){
+  const tb=$('#channelTbl tbody');tb.innerHTML='';
+  S.channels.forEach((c,i)=>{const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${inp(c.name,'e','data-k=name')}</td><td class="num">${inp(c.fee,'e','type=number data-k=fee')}</td><td><button class="xbtn" data-del>✕</button></td>`;
+    tr.querySelectorAll('.e').forEach(el=>el.oninput=()=>{const k=el.dataset.k;c[k]=k==='name'?el.value:num(el.value);persist();refreshSelects();render();});
+    tr.querySelector('[data-del]').onclick=()=>{if(S.channels.length>1){S.channels.splice(i,1);persist();renderChannels();refreshSelects();render();}};
+    tb.appendChild(tr);});
+}
+function renderComps(){
+  const tb=$('#compTbl tbody');tb.innerHTML='';
+  S.components.forEach((c,i)=>{const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${inp(c.name,'e','data-k=name')}</td><td>${inp(c.spec||'','e','data-k=spec')}</td><td class="num">${inp(c.pack,'e','type=number data-k=pack')}</td><td class="num">${inp(c.qty,'e','type=number data-k=qty')}</td><td class="calc">${peso(compPiece(c))}</td><td><select class="e" data-k=use><option>NFC</option><option>Hardware</option><option>Packaging</option></select></td><td><button class="xbtn" data-del>✕</button></td>`;
+    tr.querySelector('select').value=c.use||'Hardware';
+    tr.querySelectorAll('.e').forEach(el=>el.oninput=()=>{const k=el.dataset.k;c[k]=(k==='pack'||k==='qty')?num(el.value):el.value;persist();renderComps();refreshSelects();render();});
+    tr.querySelector('[data-del]').onclick=()=>{S.components.splice(i,1);persist();renderComps();refreshSelects();render();};
+    tb.appendChild(tr);});
+}
+
+/* ---------- saved ---------- */
+function renderSaved(){
+  const body=$('#savedBody');body.innerHTML='';
+  $('#savedCount').textContent=SAVED.length;
+  $('#savedEmpty').style.display=SAVED.length?'none':'block';
+  $('#savedTbl').style.display=SAVED.length?'table':'none';
+  SAVED.forEach((r,i)=>{const tr=document.createElement('tr');tr.className='click';
+    tr.innerHTML=`<td>${r.name} <small style="color:var(--muted)">${r.variant||''}</small></td><td>${r.material}</td><td>${r.g}</td><td>${r.hrs}</td><td>${r.chan.replace(/\\(.*\\)/,'').trim()}</td><td>${peso(r.cogs)}</td><td>${isFinite(r.suggest)?peso0(r.suggest):'—'}</td><td>${peso0(r.price)}</td><td>${peso(r.fee)}</td><td class="${r.profit>=0?'pos':'neg'}">${peso(r.profit)}</td><td class="${r.actual>=0?'pos':'neg'}">${(r.actual*100).toFixed(1)}%</td><td>${isFinite(r.pph)?peso0(r.pph):'—'}</td><td><button class="xbtn" data-del>✕</button></td>`;
+    tr.querySelector('[data-del]').onclick=e=>{e.stopPropagation();SAVED.splice(i,1);persist();renderSaved();};
+    tr.onclick=()=>loadRow(r);
+    body.appendChild(tr);});
+  if(SAVED.length){const avg=k=>SAVED.reduce((a,b)=>a+(b[k]||0),0)/SAVED.length;
+    const tr=document.createElement('tr');tr.className='avg';
+    tr.innerHTML=`<td>AVERAGE (${SAVED.length})</td><td></td><td></td><td></td><td></td><td>${peso(avg('cogs'))}</td><td></td><td>${peso0(avg('price'))}</td><td>${peso(avg('fee'))}</td><td>${peso(avg('profit'))}</td><td>${(avg('actual')*100).toFixed(1)}%</td><td>${peso0(avg('pph'))}</td><td></td>`;
+    body.appendChild(tr);}
+}
+function loadRow(r){
+  $('#pName').value=r.name;$('#pVariant').value=r.variant||'';
+  if(S.filaments.some(f=>f.name===r.material))$('#pMaterial').value=r.material;
+  if(S.channels.some(c=>c.name===r.chan))$('#pChannel').value=r.chan;
+  const set=(id,v)=>{$('#'+id).value=v;syncSliderFromNumber(id);};
+  set('pFilament',r.g);set('pPurge',r.purge||0);set('pTime',(r.hrs||0)*60);set('pLabor',r.lmin||0);
+  if(Array.isArray(r.addons)) ADDONS=r.addons.map(a=>({sel:a.sel||a.name,name:a.name,qty:a.qty,price:a.price}));
+  else{ // legacy rows stored nfc/hw/pkg
+    ADDONS=[];
+    if(r.nfc)ADDONS.push({sel:'__custom',name:'NFC tag',qty:1,price:r.nfc});
+    if(r.hw)ADDONS.push({sel:'__custom',name:'Hardware',qty:1,price:r.hw});
+    if(r.pkg)ADDONS.push({sel:'__custom',name:'Packaging',qty:1,price:r.pkg});
+  }
+  renderAddons();
+  set('pMargin',Math.round((r.margin||0)*100));set('pPrice',r.price);
+  render();window.scrollTo({top:0,behavior:'smooth'});toast('Loaded '+r.name);
+}
+function saveCurrent(){
+  const r=calc();
+  SAVED.push({name:$('#pName').value||'Untitled',variant:$('#pVariant').value,material:r.mat.name,g:r.g,purge:r.purge,hrs:r.hrs,lmin:r.lmin,con:r.con,addons:ADDONS.map(a=>({sel:a.sel,name:a.name,qty:a.qty,price:a.price})),chan:r.chan.name,margin:r.margin,cogs:r.cogs,suggest:r.suggest,price:r.price,fee:r.fee,profit:r.profit,actual:r.actual,pph:r.pph});
+  persist();renderSaved();toast('Added to table');
+}
+function exportCsv(){
+  const hd=['Product','Variant','Material','Filament g','Print hrs','Components','Channel','COGS','Suggested','Set price','Fee','Profit','Actual margin %','Profit per hr'];
+  const compStr=r=>Array.isArray(r.addons)?r.addons.map(a=>`${a.name}×${a.qty} @${(+a.price).toFixed(2)}`).join('; '):'';
+  const rows=SAVED.map(r=>[r.name,r.variant,r.material,r.g,r.hrs,compStr(r),r.chan,r.cogs.toFixed(2),isFinite(r.suggest)?r.suggest.toFixed(2):'',r.price.toFixed(2),r.fee.toFixed(2),r.profit.toFixed(2),(r.actual*100).toFixed(1),isFinite(r.pph)?r.pph.toFixed(2):'']);
+  const csv=[hd,...rows].map(a=>a.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  const blob=new Blob(["﻿"+csv],{type:'text/csv'});const u=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=u;a.download='made-to-kanto-costing.csv';a.click();URL.revokeObjectURL(u);
+}
+
+/* ---------- wiring ---------- */
+function syncGlobalInputs(){$('#sElec').value=S.global.elec;$('#sLabor').value=S.global.labor;$('#sMargin').value=S.global.margin;}
+$('#sElec').oninput=e=>{S.global.elec=num(e.target.value);persist();renderPrinters();refreshSelects();render();};
+$('#sLabor').oninput=e=>{S.global.labor=num(e.target.value);persist();render();};
+$('#sMargin').oninput=e=>{S.global.margin=num(e.target.value);persist();};
+
+$('#pPrinter').onchange=e=>{S.activePrinter=e.target.value;persist();render();};
+$('#addAddon').onclick=()=>{const first=S.components[0];ADDONS.push(first?{sel:first.name,name:first.name,qty:1,price:compPiece(first)}:{sel:'__custom',name:'Custom',qty:1,price:0});renderAddons();render();};
+['pName','pVariant','pMaterial','pChannel','pFilament','pPurge','pTime','pLabor','pPrice'].forEach(id=>$('#'+id).addEventListener('input',render));
+
+$('#useSuggest').onclick=()=>{const r=calc();if(isFinite(r.suggest)){$('#pPrice').value=Math.round(r.suggest);syncSliderFromNumber('pPrice');render();}};
+$('#markSug').onclick=()=>$('#useSuggest').click();
+$('#markBE').onclick=()=>{const r=calc();if(isFinite(r.be)){$('#pPrice').value=Math.ceil(r.be);syncSliderFromNumber('pPrice');render();}};
+$('#markRound').onclick=()=>{const v=num($('#pPrice').value);$('#pPrice').value=Math.round(v/5)*5;syncSliderFromNumber('pPrice');render();};
+$('#saveRow').onclick=saveCurrent;
+$('#exportCsv').onclick=exportCsv;
+$('#clearSaved').onclick=()=>{if(confirm('Clear the whole product table?')){SAVED=[];persist();renderSaved();}};
+$('#addPrinter').onclick=()=>{S.printers.push({name:'New printer',capex:20000,power:100,life:5000});persist();renderPrinters();refreshSelects();};
+$('#addFilament').onclick=()=>{S.filaments.push({name:'New material',kg:800});persist();renderFilaments();refreshSelects();};
+$('#addChannel').onclick=()=>{S.channels.push({name:'New channel',fee:0});persist();renderChannels();refreshSelects();};
+$('#addComp').onclick=()=>{S.components.push({name:'New component',spec:'',pack:100,qty:100,use:'Hardware'});persist();renderComps();refreshSelects();};
+$('#resetAll').onclick=()=>{if(confirm('Restore all settings & libraries to the Excel defaults? (Your saved product table is kept.)')){S=structuredClone(DEFAULTS);persist();boot();toast('Defaults restored');}};
+
+/* ---------- boot ---------- */
+function boot(){syncGlobalInputs();refreshSelects();bindSliders();renderPrinters();renderFilaments();renderChannels();renderComps();renderSaved();render();}
+boot();
+</script>
+</body>
+</html>
